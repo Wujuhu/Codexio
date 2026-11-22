@@ -34,14 +34,24 @@ private func antigravityGridRow(_ row: UsageRow, state: AppState, timeOnly: Bool
         if key == "content", row.raw.string("prompt_preview").isEmpty {
             cell.main = "—"
         }
-        if key == "duration", row.raw.string("duration_source") == "antigravity_call_sum" {
-            cell.mainHint = L("累计模型调用耗时", "Cumulative model-call duration")
+        if key == "duration" {
+            if row.raw.string("duration_source") == "antigravity_call_sum" {
+                cell.mainHint = L("累计模型调用耗时", "Cumulative model-call duration")
+            }
+            cell.secondary = outputRateText(row.generationTokensPerSecond)
+            cell.secondaryHint = L("生成 TPS", "Generation TPS") + " " + outputRateText(row.generationTokensPerSecond, unit: "tokens/s")
+                + "\n" + L("平均 TPS", "Average TPS") + " " + outputRateText(row.outputTokensPerSecond, unit: "tokens/s")
+                + "\nTTFT " + antigravityTTFTText(row)
         }
         return cell
     }
     grid.detail = nil
     grid.customDetail = { AnyView(AntigravityDetailView(state: state, row: row)) }
     return grid
+}
+
+private func antigravityTTFTText(_ row: UsageRow) -> String {
+    row.firstTokenSeconds.map { String(format: "%.2f", $0) + L(" 秒", " s") } ?? "—"
 }
 
 struct AntigravityOverviewView: View {
@@ -314,13 +324,17 @@ private struct AntigravityDetailView: View {
     }
 
     private func timingFields(_ row: UsageRow) -> some View {
-        let ttft = row.firstTokenSeconds.map { String(format: "%.2f", $0) + L(" 秒", " s") } ?? "—"
         let durationHint = row.raw.string("duration_source") == "antigravity_call_sum"
             ? L("累计模型调用耗时", "Cumulative model-call duration") : ""
-        return HStack(spacing: 14) {
-            Text(L("耗时", "Duration") + " " + durationText(row.duration)).help(durationHint)
-            Text("TPS " + outputRateText(row.outputTokensPerSecond, unit: "tokens/s"))
-            Text("TTFT " + ttft)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 14) {
+                Text(L("耗时", "Duration") + " " + durationText(row.duration)).help(durationHint)
+                Text("TTFT " + antigravityTTFTText(row))
+            }
+            HStack(spacing: 14) {
+                Text(L("生成 TPS", "Generation TPS") + " " + outputRateText(row.generationTokensPerSecond, unit: "tokens/s"))
+                Text(L("平均 TPS", "Average TPS") + " " + outputRateText(row.outputTokensPerSecond, unit: "tokens/s"))
+            }
         }.font(.caption).monospacedDigit().foregroundStyle(.secondary)
     }
     private func block(_ label: String, _ value: String) -> some View {

@@ -62,11 +62,11 @@ func antigravityTitleWords(value string) string {
 }
 
 type antigravityRequestTiming struct {
-	row          Row
-	count, timed int
-	output       int64
-	duration     float64
-	incomplete   bool
+	row                          Row
+	count, timed, streamingCalls int
+	output                       int64
+	duration, streamingDuration  float64
+	incomplete                   bool
 }
 
 func (g *antigravityRequestTiming) addDuration(value float64) {
@@ -79,11 +79,15 @@ func (g *antigravityRequestTiming) addDuration(value float64) {
 func (g *antigravityRequestTiming) apply() {
 	count, countKnown := knownCount(g.row["call_count"])
 	output, outputKnown := knownCount(g.row["output_tokens"])
-	if g.incomplete || g.count == 0 || g.count != g.timed || !countKnown || count != int64(g.count) ||
-		!outputKnown || output != g.output || math.IsInf(g.duration, 0) {
+	if g.incomplete || g.count == 0 || !countKnown || count != int64(g.count) || !outputKnown || output != g.output {
 		return
 	}
-	g.row["duration_ms"], g.row["duration_source"] = g.duration, "antigravity_model_calls"
+	if g.count == g.timed && !math.IsInf(g.duration, 0) {
+		g.row["duration_ms"], g.row["duration_source"] = g.duration, "antigravity_model_calls"
+	}
+	if g.count == g.streamingCalls && !math.IsInf(g.streamingDuration, 0) {
+		g.row["streaming_duration_ms"] = g.streamingDuration
+	}
 }
 
 func collectAntigravityRequestTimings(records []Row, targets map[string][]nativeTimingTarget, reader queryReader) (map[string]*antigravityRequestTiming, error) {
@@ -146,15 +150,19 @@ func collectAntigravityRequestTimings(records []Row, targets map[string][]native
 			continue
 		}
 		group.output += tokens
-		if value, exists := ValueFloat(duration); exists && value >= 0 {
-			group.addDuration(value)
+		milliseconds, durationKnown := ValueFloat(duration)
+		hasDuration := durationKnown && milliseconds >= 0
+		if hasDuration {
+			group.addDuration(milliseconds)
+		}
+		target, ok := makeNativeTimingTarget(id, session, original, step, input, cached, rawOutput)
+		if !ok {
+			group.incomplete = !hasDuration
 			continue
 		}
-		if target, ok := makeNativeTimingTarget(id, session, original, step, input, cached, rawOutput); ok {
-			target.owner = owner
+		target.owner, target.needsDuration, target.useStreaming = owner, !hasDuration, tokens == target.output
+		if target.needsDuration || target.useStreaming {
 			targets[session] = append(targets[session], target)
-		} else {
-			group.incomplete = true
 		}
 	}
 	return groups, rows.Err()

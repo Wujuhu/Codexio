@@ -16,10 +16,10 @@ const nativeTimingSessions = 8
 const nativeTimingEntries = 512
 
 type antigravityNativeTiming struct {
-	ttft, duration       float64
-	hasTTFT, hasDuration bool
-	matches              int
-	conflict             bool
+	ttft, duration, streamingDuration float64
+	hasTTFT, hasDuration              bool
+	matches                           int
+	conflict                          bool
 }
 
 type nativeTimingEntry struct {
@@ -44,6 +44,7 @@ type nativeTimingTarget struct {
 	step, input, cached, output int64
 	created                     time.Time
 	owner                       string
+	needsDuration, useStreaming bool
 }
 
 func nativeTimingID(row Row) string {
@@ -112,8 +113,15 @@ func (s *Store) enrichAntigravityTimings(records []Row, reader queryReader) erro
 		targets[session] = eligible
 	}
 	err = s.resolveAntigravityTimings(reader, targets, func(target nativeTimingTarget, value antigravityNativeTiming) {
-		if group := groups[target.owner]; group != nil && value.hasDuration {
-			group.addDuration(value.duration)
+		if group := groups[target.owner]; group != nil {
+			if target.needsDuration && value.hasDuration {
+				group.addDuration(value.duration)
+			}
+			if target.useStreaming && value.streamingDuration > 0 {
+				group.streamingDuration += value.streamingDuration
+				group.streamingCalls++
+			}
+			return
 		}
 		for _, row := range calls[target.id] {
 			if current, known := ValueFloat(row["duration_ms"]); (!known || current < 0) && value.hasDuration {
@@ -121,6 +129,9 @@ func (s *Store) enrichAntigravityTimings(records []Row, reader queryReader) erro
 			}
 			if current, known := ValueFloat(row["ttft_ms"]); (!known || current < 0) && value.hasTTFT {
 				row["ttft_ms"] = value.ttft
+			}
+			if output, known := knownCount(row["output_tokens"]); known && output == target.output && value.streamingDuration > 0 {
+				row["streaming_duration_ms"] = value.streamingDuration
 			}
 		}
 	})
@@ -136,13 +147,7 @@ func (s *Store) enrichAntigravityTimings(records []Row, reader queryReader) erro
 func collectAntigravityTimingRows(records []Row) map[string][]Row {
 	calls := map[string][]Row{}
 	for _, row := range records {
-		id := nativeTimingID(row)
-		if id == "" {
-			continue
-		}
-		duration, hasDuration := ValueFloat(row["duration_ms"])
-		ttft, hasTTFT := ValueFloat(row["ttft_ms"])
-		if !hasDuration || duration < 0 || !hasTTFT || ttft < 0 {
+		if id := nativeTimingID(row); id != "" {
 			calls[id] = append(calls[id], row)
 		}
 	}
@@ -398,9 +403,9 @@ func readAntigravityNativeTimings(reader queryReader, path string, targets []nat
 				if generation.ttft.known {
 					value.ttft, value.hasTTFT = generation.ttft.milliseconds(), true
 				}
-				if generation.ttft.known && generation.stream.known {
-					duration := generation.ttft.milliseconds() + generation.stream.milliseconds()
-					if duration > 0 {
+				if generation.stream.known {
+					value.streamingDuration = generation.stream.milliseconds()
+					if duration := value.ttft + value.streamingDuration; generation.ttft.known && duration > 0 {
 						value.duration, value.hasDuration = duration, true
 					}
 				}

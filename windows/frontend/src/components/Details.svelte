@@ -40,7 +40,10 @@
         <div class="field-pair"><span class="muted">{tr('费用')}</span><span>{priced(request)}</span></div>
         {#each [['input_tokens','输入 Token'],['cached_input_tokens','缓存读取'],['cache_write_input_tokens','缓存写入'],['output_tokens','输出 Token'],['reasoning_output_tokens','推理输出'],['total_tokens','总 Token']] as [key,label]}<div class="field-pair"><span class="muted">{tr(label)}</span><span>{compact(request[key])}</span></div>{/each}
         <div class="field-pair"><span class="muted">{tr('耗时')}</span><Duration record={request}/></div>
-        <div class="field-pair"><span class="muted">TPS</span><span>{tpsLabel(request,'tokens/s')}</span></div>
+        {#if request.client_kind==='antigravity'}
+          <div class="field-pair"><span class="muted">{tr('生成 TPS')}</span><span>{tpsLabel(request,'tokens/s','generation')}</span></div>
+        {/if}
+        <div class="field-pair"><span class="muted">{request.client_kind==='antigravity'?tr('平均 TPS'):'TPS'}</span><span>{tpsLabel(request,'tokens/s')}</span></div>
         <div class="field-pair"><span class="muted">TTFT</span><span>{ttftLabel(request)}</span></div>
         <div class="field-pair"><span class="muted">{tr('时间')}</span><span>{fullTime(request.timestamp)}</span></div>
       </section>
@@ -54,7 +57,21 @@
       </section>
       {#if data.availability!=='unavailable'&&rows(data.attachments).length}<section><h3>{tr('附件')}</h3>{#each rows(data.attachments) as attachment}<div class="attachment"><Icon name="file" size={14}/><span>{text(attachment.name)}</span></div>{/each}</section>{/if}
       {#if members.length}<details class="calls" bind:open={callsOpen}><summary>{tr('模型调用')} ({numeric(data.total_members)})</summary>
-        {#each members as member}<div class="call"><div class="call-head"><Model record={member} align="left"/></div><small class="muted">{kind(member.record_kind)} · {speed(member.service_tier)}</small><p>{compact(member.total_tokens)} Token · {priced(member)}</p><p class="muted"><Duration record={member}/> · {tpsLabel(member,'tokens/s')} · TTFT {ttftLabel(member)}</p>{#if member.output_preview}<p class="muted call-preview">{text(member.output_preview)}</p>{/if}</div>{/each}
+        {#each members as member}
+          <div class="call">
+            <div class="call-head"><Model record={member} align="left"/></div>
+            <small class="muted">{kind(member.record_kind)} · {speed(member.service_tier)}</small>
+            <p>{compact(member.total_tokens)} Token · {priced(member)}</p>
+            <p class="muted">
+              <Duration record={member}/> ·
+              {#if member.client_kind==='antigravity'}
+                {tr('生成 TPS')} {tpsLabel(member,'tokens/s','generation')} · {tr('平均 TPS')}
+              {/if}
+              {tpsLabel(member,'tokens/s')} · TTFT {ttftLabel(member)}
+            </p>
+            {#if member.output_preview}<p class="muted call-preview">{text(member.output_preview)}</p>{/if}
+          </div>
+        {/each}
         {#if Number(data.pages)>1}<div class="row call-pages"><button disabled={page<=1||busy} onclick={()=>load(currentId,page-1)}>{tr('上一页')}</button><span>{page} / {data.pages}</span><button disabled={page>=data.pages||busy} onclick={()=>load(currentId,page+1)}>{tr('下一页')}</button></div>{/if}
       </details>{/if}
     {/if}

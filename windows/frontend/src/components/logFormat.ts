@@ -105,11 +105,12 @@ export function durationMilliseconds(record:Row,now=Date.now()):number|null {
   return duration!==null&&duration>=0?duration:null;
 }
 
-export function tpsLabel(record:Row,unit='TPS'):string {
+export function tpsLabel(record:Row,unit='TPS',basis:'average'|'generation'='average'):string {
   const missing='—';
   if((record.request_status??record.status)!=='completed'||record.duration_running)return missing;
-  const output=number(record.output_tokens),milliseconds=durationMilliseconds(record);
-  if(typeof record.output_tokens==='boolean'||typeof record.duration_ms==='boolean'||output===null||!Number.isInteger(output)||output<0||milliseconds===null||milliseconds<=0)return missing;
+  const output=number(record.output_tokens),duration=basis==='generation'?record.streaming_duration_ms:record.duration_ms;
+  const milliseconds=basis==='generation'?number(duration):durationMilliseconds(record);
+  if(typeof record.output_tokens==='boolean'||typeof duration==='boolean'||output===null||!Number.isInteger(output)||output<0||milliseconds===null||milliseconds<=0)return missing;
   const rate=output/(milliseconds/1000);
   return Number.isFinite(rate)?`${Math.round(rate)} ${unit}`:missing;
 }

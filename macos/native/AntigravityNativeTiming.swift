@@ -77,11 +77,12 @@ final class AntigravityNativeTiming {
         return folder.appendingPathComponent(uuid.uuidString.lowercased() + ".db")
     }
 
-    func apply(to rows: inout [Object], ledger: Database, cancelled: () -> Bool, durationOnly: Bool = false) {
+    func apply(to rows: inout [Object], ledger: Database, cancelled: () -> Bool, includeTTFT: Bool = true, includeStreaming: Bool = true) {
         let groups = Dictionary(grouping: rows.indices.filter { index in
             let row = rows[index]
             return row.string("record_kind") != "user_request" &&
-                (row.number("duration_ms") == nil || (!durationOnly && recordedTTFTMilliseconds(row) == nil))
+                (row.number("duration_ms") == nil || (includeTTFT && recordedTTFTMilliseconds(row) == nil) ||
+                 (includeStreaming && row.string("status") == "completed" && row.integer("output_tokens") != nil))
         }, by: { rows[$0].string("session_id") })
         // Prepare and apply each session before moving on so cache eviction
         // never loses results for the currently requested page.
@@ -94,7 +95,8 @@ final class AntigravityNativeTiming {
             for index in positions {
                 let id = rows[index].string("id")
                 guard let counts = wanted[id] else { continue }
-                apply(to: &rows[index], candidates: timing.calls[id] ?? [], counts: counts, ledger: ledger)
+                apply(to: &rows[index], candidates: timing.calls[id] ?? [], counts: counts, ledger: ledger,
+                      includeTTFT: includeTTFT, includeStreaming: includeStreaming)
             }
         }
     }
@@ -122,7 +124,7 @@ final class AntigravityNativeTiming {
         return result
     }
 
-    private func apply(to row: inout Object, candidates: [Candidate], counts: Counts, ledger: Database) {
+    private func apply(to row: inout Object, candidates: [Candidate], counts: Counts, ledger: Database, includeTTFT: Bool, includeStreaming: Bool) {
         let matches = candidates.filter { $0.generation.counts == counts }
         guard matches.count == 1, let selected = matches.first else { return }
         if selected.ids.count > 1 {
@@ -131,7 +133,11 @@ final class AntigravityNativeTiming {
                   !other.contains(where: { Counts(record: jsonObject(Data($0.string("data").utf8)).object("antigravity_counters")) == counts }) else { return }
         }
         let generation = selected.generation
-        if let ttft = generation.ttft, recordedTTFTMilliseconds(row) == nil { row["ttft_ms"] = ttft * 1000 }
+        if includeStreaming, row.string("status") == "completed", row.integer("output_tokens") == generation.counts.output,
+           let stream = generation.streaming, stream > 0 {
+            row["streaming_duration_ms"] = stream * 1000
+        }
+        if includeTTFT, let ttft = generation.ttft, recordedTTFTMilliseconds(row) == nil { row["ttft_ms"] = ttft * 1000 }
         if row.number("duration_ms") == nil, let ttft = generation.ttft, let stream = generation.streaming,
            (ttft + stream).isFinite, ttft + stream > 0 {
             row["duration_ms"] = (ttft + stream) * 1000

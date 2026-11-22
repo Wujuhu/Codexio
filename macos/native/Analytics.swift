@@ -67,8 +67,14 @@ struct UsageRow: Identifiable {
         return raw.number("duration_ms").map {$0/1000}
     }
     var outputTokensPerSecond: Double? {
+        outputRate(over: duration)
+    }
+    var generationTokensPerSecond: Double? {
+        outputRate(over: raw.number("streaming_duration_ms").map { $0 / 1000 })
+    }
+    private func outputRate(over seconds: Double?) -> Double? {
         guard raw.string("status") == "completed", !raw.flag("duration_running"),
-              let seconds = duration, seconds > 0, let outputTokens, outputTokens >= 0 else { return nil }
+              let seconds, seconds > 0, let outputTokens, outputTokens >= 0 else { return nil }
         let value = Double(outputTokens)/seconds
         return value.isFinite ? value : nil
     }

@@ -19,10 +19,16 @@
  let unsubscribe:(()=>void)|undefined;
  $: active=runningDuration(record,now);
  $: elapsed=durationMilliseconds(record,now);
+ $: antigravity=record.client_kind==='antigravity';
  $: basis=record.duration_source==='antigravity_model_calls'
   ?tr('累计模型调用耗时')
-  :active&&record.client_kind==='antigravity'?tr('自本轮请求开始计时'):'';
- $: tps=showTPS?tpsLabel(record):'';
+  :active&&antigravity?tr('自本轮请求开始计时'):'';
+ $: tps=showTPS?tpsLabel(record,'TPS',antigravity?'generation':'average'):'';
+ $: tpsHint=showTPS?[
+  ...(antigravity?[`${tr('生成 TPS')}: ${tpsLabel(record,'tokens/s','generation')}`]:[]),
+  `${antigravity?tr('平均 TPS'):'TPS'}: ${tpsLabel(record,'tokens/s')}`,
+  `TTFT: ${ttftLabel(record)}`
+ ].join('\n'):'';
  $: configure(active&&visible&&foreground);
  function stop(){unsubscribe?.();unsubscribe=undefined}
  function configure(ticking:boolean){
@@ -41,7 +47,7 @@
   return()=>{observer.disconnect();document.removeEventListener('visibilitychange',visibility);window.removeEventListener('focus',visibility);window.removeEventListener('blur',visibility);stop()};
  });
 </script>
-<span bind:this={element} class:two-line={showTPS} title={showTPS||!basis?undefined:basis}>{#if showTPS}<RequestLines primary={duration(elapsed)} primaryTitle={basis} secondary={tps} secondaryTitle={`TPS: ${tpsLabel(record,'tokens/s')}\nTTFT: ${ttftLabel(record)}`}/>{:else}{duration(elapsed)}{/if}</span>
+<span bind:this={element} class:two-line={showTPS} title={showTPS||!basis?undefined:basis}>{#if showTPS}<RequestLines primary={duration(elapsed)} primaryTitle={basis} secondary={tps} secondaryTitle={tpsHint}/>{:else}{duration(elapsed)}{/if}</span>
 <style>
  .two-line{display:block;min-width:0;max-width:100%;text-align:inherit}
 </style>

@@ -537,12 +537,12 @@ final class AntigravityLedger {
             WHERE r.kind='user_request' AND r.status='unknown' AND r.timestamp<=? AND live.observed_at>? AND live.observed_at<=?
             ORDER BY r.timestamp DESC,r.id LIMIT 1
             """, [threshold, threshold - Self.activityExpiry, threshold])
-        if !running.isEmpty { return try decode(running, now: now).first }
+        if !running.isEmpty { return try decode(running, now: now, includeStreaming: false).first }
         let range = UsageRange(period: "week", now: now)
         return try decode(database.query("""
             SELECT id,kind,data FROM antigravity_records WHERE kind='user_request' AND timestamp>=? AND timestamp<=?
             ORDER BY timestamp DESC,id LIMIT 1
-            """, [range.start.timeIntervalSince1970, range.end.timeIntervalSince1970]), now: now).first
+            """, [range.start.timeIntervalSince1970, range.end.timeIntervalSince1970]), now: now, includeStreaming: false).first
     }
 
     private func filter(range: UsageRange, model: String = "all") -> (String, [Any]) {
@@ -555,7 +555,7 @@ final class AntigravityLedger {
         return (sql, args)
     }
 
-    private func decode(_ rows: [Object], now: Date = Date()) throws -> [UsageRow] {
+    private func decode(_ rows: [Object], now: Date = Date(), includeStreaming: Bool = true) throws -> [UsageRow] {
         let requests = rows.filter { $0.string("kind") == "user_request" }.map { $0.string("id") }
         let owners = Array(Set(rows.filter { $0.string("kind") == "model_call" }.map { $0.string("request") }.filter { !$0.isEmpty }))
         var models: [String: [AntigravityModelLabel]] = [:]
@@ -582,7 +582,7 @@ final class AntigravityLedger {
                 models[item.string("request"), default: []].append(label)
             }
             let columns = ["input", "cached", "output", "total", "cost"].map { "CASE WHEN count(\($0))=count(*) THEN sum(\($0)) END AS \($0)" }.joined(separator: ",")
-            for item in try database.query("SELECT request,\(columns) FROM antigravity_records WHERE request IN (\(slots)) AND kind='model_call' GROUP BY request", requests) {
+            for item in try database.query("SELECT request,count(*) AS call_count,\(columns) FROM antigravity_records WHERE request IN (\(slots)) AND kind='model_call' GROUP BY request", requests) {
                 metrics[item.string("request")] = item
             }
         }
@@ -619,12 +619,35 @@ final class AntigravityLedger {
             }
             return raw
         }
-        nativeTiming.apply(to: &decoded, ledger: database, cancelled: { self.isCancelled })
-        try applyRequestTiming(to: &decoded)
+        nativeTiming.apply(to: &decoded, ledger: database, cancelled: { self.isCancelled }, includeStreaming: includeStreaming)
+        try applyRequestTiming(to: &decoded, metrics: metrics, includeStreaming: includeStreaming)
         return decoded.map(UsageRow.init(raw:))
     }
 
-    private func applyRequestTiming(to rows: inout [Object]) throws {
+    private func applyRequestTiming(to rows: inout [Object], metrics: [String: Object], includeStreaming: Bool) throws {
+        struct TimingSums {
+            var duration: Double? = 0
+            var streaming: Double? = 0
+            var streamingCalls = 0
+            var streamingOutput = 0
+
+            mutating func add(_ call: Object) {
+                duration = Self.add(duration, call.number("duration_ms"))
+                streaming = Self.add(streaming, call.number("streaming_duration_ms"))
+                if streaming != nil, let output = call.integer("output_tokens") {
+                    streamingCalls += 1
+                    let sum = streamingOutput.addingReportingOverflow(output)
+                    if sum.overflow { streaming = nil }
+                    else { streamingOutput = sum.partialValue }
+                }
+            }
+
+            private static func add(_ sum: Double?, _ value: Double?) -> Double? {
+                guard let sum, let value, value > 0, (sum + value).isFinite else { return nil }
+                return sum + value
+            }
+        }
+
         let targets = rows.indices.filter { index in
             let row = rows[index]
             return row.string("record_kind") == "user_request" && row.string("status") == "completed" && row.integer("output_tokens") != nil
@@ -633,8 +656,8 @@ final class AntigravityLedger {
         let requestSessions = Dictionary(uniqueKeysWithValues: targets.map { (rows[$0].string("id"), rows[$0].string("session_id")) })
         let requests = requestSessions.keys.sorted()
         let slots = Array(repeating: "?", count: requests.count).joined(separator: ",")
-        var sums: [String: Double] = [:]
-        var incomplete = Set<String>()
+        let initial = TimingSums(streaming: includeStreaming ? 0 : nil)
+        var sums: [String: TimingSums] = [:]
         var after: [Any] = ["", "", 0.0, 0.0, ""]
         // Read only the identity, output and timing fields of visible groups'
         // children. Each batch may reuse the session's native timing cache.
@@ -654,32 +677,37 @@ final class AntigravityLedger {
             var calls: [Object] = []
             for child in batch {
                 let request = child.string("request"), session = child.string("session")
-                guard !incomplete.contains(request), child.string("status") == "completed",
-                      child.integer("output") != nil, requestSessions[request] == session else {
-                    incomplete.insert(request)
+                let current = sums[request] ?? initial
+                guard current.duration != nil || current.streaming != nil else { continue }
+                guard child.string("status") == "completed", let output = child.integer("output"), requestSessions[request] == session else {
+                    sums[request] = TimingSums(duration: nil, streaming: nil)
                     continue
                 }
-                var call: Object = ["id": child.string("id"), "session_id": session, "request": request]
-                if let duration = child.number("duration_ms") { call["duration_ms"] = duration }
-                else { call["antigravity_counters"] = jsonObject(Data(child.string("counters").utf8)) }
+                let duration = child.number("duration_ms")
+                var call: Object = ["id": child.string("id"), "session_id": session, "request": request, "status": "completed"]
+                call["duration_ms"] = duration
+                if current.streaming != nil { call["output_tokens"] = output }
+                if duration == nil || current.streaming != nil {
+                    call["antigravity_counters"] = jsonObject(Data(child.string("counters").utf8))
+                }
                 calls.append(call)
             }
-            nativeTiming.apply(to: &calls, ledger: database, cancelled: { self.isCancelled }, durationOnly: true)
+            nativeTiming.apply(to: &calls, ledger: database, cancelled: { self.isCancelled }, includeTTFT: false, includeStreaming: includeStreaming)
             for call in calls {
-                let request = call.string("request")
-                guard let duration = call.number("duration_ms"), duration > 0 else {
-                    incomplete.insert(request)
-                    continue
-                }
-                sums[request, default: 0] += duration
+                sums[call.string("request"), default: initial].add(call)
             }
         }
         guard !isCancelled else { return }
         for index in targets {
             let id = rows[index].string("id")
-            guard !incomplete.contains(id), let duration = sums[id], duration.isFinite else { continue }
-            rows[index]["duration_ms"] = duration
-            rows[index]["duration_source"] = "antigravity_call_sum"
+            if let duration = sums[id]?.duration {
+                rows[index]["duration_ms"] = duration
+                rows[index]["duration_source"] = "antigravity_call_sum"
+            }
+            if let sum = sums[id], let streaming = sum.streaming,
+               metrics[id]?.integer("call_count") == sum.streamingCalls, rows[index].integer("output_tokens") == sum.streamingOutput {
+                rows[index]["streaming_duration_ms"] = streaming
+            }
         }
     }
 

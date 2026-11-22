@@ -7281,6 +7281,22 @@
         }
       }
     },
+    "平均 TPS": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Average TPS"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "平均 TPS"
+          }
+        }
+      }
+    },
     "应用": {
       "localizations": {
         "en": {
@@ -14253,6 +14269,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "生成"
+          }
+        }
+      }
+    },
+    "生成 TPS": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generation TPS"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "生成 TPS"
           }
         }
       }
