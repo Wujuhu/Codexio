@@ -28,6 +28,10 @@ func requestEffortName(value any) string {
 		return "None"
 	case "minimal", "最轻":
 		return "Minimal"
+	case "instant":
+		return "Instant"
+	case "light":
+		return "Light"
 	case "low", "轻度":
 		return "Low"
 	case "medium", "中等":
@@ -40,6 +44,10 @@ func requestEffortName(value any) string {
 		return "Max"
 	case "ultra", "超高":
 		return "Ultra"
+	case "pro":
+		return "Pro"
+	case "persistent", "持久", "持久模式", "持续", "持续模式":
+		return "Persistent"
 	case "unknown", "未知":
 		return "Unknown"
 	default:

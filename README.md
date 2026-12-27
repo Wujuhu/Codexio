@@ -21,14 +21,14 @@ Codexio 是 Codex、Claude Code 与 Antigravity App 的用量和请求看板。�
 
 ## 下载与安装
 
-当前 Mac 与 Windows 源码版本为 **0.3.19**。正式安装包、各平台版本与更新说明以 **[最新 Release](https://github.com/Wujuhu/Codexio/releases/latest)** 和其中的 `latest.json` 为准。
+当前 Mac 与 Windows 源码版本为 **0.3.21**。正式安装包、各平台版本与更新说明以 **[最新 Release](https://github.com/Wujuhu/Codexio/releases/latest)** 和其中的 `latest.json` 为准。
 
 | 平台 | 系统要求 | 安装包 |
 | --- | --- | --- |
 | macOS | macOS 15+ · Apple Silicon（arm64） | [Codexio.app.zip](https://github.com/Wujuhu/Codexio/releases/latest/download/Codexio.app.zip) |
 | Windows | Windows 10/11 x64 · WebView2 Runtime | [Codexio.exe](https://github.com/Wujuhu/Codexio/releases/latest/download/Codexio.exe) |
 
-后续正式发布提供 Mac ZIP、Windows EXE 和共享清单三个附件。iOS App 与手机同步已退役，历史正式版及其附件保留。开发源码包含尚未发布的改动，正式包以对应 Release 更新说明为准。
+后续正式发布提供 Mac ZIP、Windows EXE 和共享清单三个附件。iOS App 与手机同步已退役，历史正式版及其附件保留。各版本功能以对应 Release 更新说明为准。
 
 ### macOS
 
@@ -64,7 +64,7 @@ Mac 使用 `/Applications/Codexio.app` 作为稳定安装位置。从其他目�
 
 过程来自本机可读取的 Codex／Claude Code 记录，按需分页加载。单个工具通常没有独立的 Token 或费用数据，应用不会分摊模型调用的消耗；日志缺失的摘要、计时等字段显示 `—`，不重建不可见的思考过程。文件操作展示路径和类型，不展开文件差异或完整命令输出。此执行行程仅在桌面端展示。
 
-Antigravity 读取原版桌面 App 的本地会话记录，提供概览、日志、用量、正文详情和使用报告。额度来自已登录 App 自带的本机语言服务，兼容 Antigravity 2.34，显示主 Gemini 额度池的 5 小时和周剩余量及重置时间。App 运行时可刷新，订阅页在积累有效采样后显示周额度估算，未获取的数据和已过重置时间的额度显示 `—`。Mac 菜单栏弹层纵向排列三组 Agent 卡片，菜单栏设置可选 Antigravity 字段。小组件和 Windows 托盘也使用本机额度数据。[Antigravity 日志来源](https://antigravity.google/docs/hooks#common-input-fields)
+Antigravity 读取原版桌面 App 的本地会话记录，提供概览、日志、用量、正文详情和使用报告。概览和日志的耗时下方显示生成 TPS（输出 Token 总数除以累计流式秒数）。详情同时显示平均 TPS 和首 Token 延迟。缺少完整的原生计时证据时，对应指标显示 `—`。额度来自已登录 App 自带的本机语言服务，兼容 Antigravity 2.34，显示主 Gemini 额度池的 5 小时和周剩余量及重置时间。App 运行时可刷新，订阅页在积累有效采样后显示周额度估算，未获取的数据和已过重置时间的额度显示 `—`。Mac 菜单栏弹层纵向排列三组 Agent 卡片，菜单栏设置可选 Antigravity 字段。小组件和 Windows 托盘也使用本机额度数据。[Antigravity 日志来源](https://antigravity.google/docs/hooks#common-input-fields)
 
 当前桌面源码同时读取 Codex 的 `.jsonl` 与 `.jsonl.zst` 压缩会话日志，包含归档会话；历史 Token、费用、请求分组、可读取的正文与执行行程沿用同一解析和计价规则。文件压缩后仍使用原有记录身份，避免重复计数，来源暂时不可见也不会清除已经确认的用量。已采集的完整请求正文与元数据压缩后长期保存，内嵌图片按内容哈希保留；清理明文缓存不删除这些正式历史数据。解压在后台进行，临时文件在最后一个读取者关闭时删除；来源未变化且已经完成采集和归档时，不重复解压。不以 1 GB 文件或前 64 MB 正文范围作为读取截止条件，原始 Codex 文件保持只读。
 
@@ -82,7 +82,9 @@ v0.3.16 优化桌面启动和后台刷新。Mac 首屏读取轻量概览快照�
 
 v0.3.17 缩短 Windows 首次导入时打开概览后等待统计的路径。空账本有当天 Codex 记录时，Codex 扫描完成后可先看到统计，Claude Code 历史继续在后台导入。Windows 日志也会按 Claude 会话实际生效的模型选择器配置保存显示名称。
 
-定价目录支持 GPT‑6.2 Astra、GPT‑6.2 Sol、Claude Fable 5.2 和“其他”组的 Gemini 4 Carbon、Neon、Argon、Hydrogen。两款 GPT‑6.2 按订阅、credits 与 API Key 分别计算速度和长上下文倍率，Ultra Fast 的优惠与后续费率按调用时间选用。Claude 按版本号降序，同版本按标准输出单价降序排列。Carbon 与 Argon 的优惠在 2026-11-30 后结束，历史调用按发生时的价格统计。具体费率和日期边界见 [计价规则](docs/codex-pricing.md)。
+ChatGPT／Codex 支持 GPT‑6.3 Astra。日志、请求详情、用量活动、执行行程和 Mac 请求小组件可显示 Persistent。思考强度和速度分别读取，例如同一条请求可以同时显示 Persistent 和 Fast。GPT‑6.3 Astra 的 Fast 参考价为 Standard 的 2 倍，长上下文附加倍率仅适用于 API Key 调用。GPT‑5.6 Sol 和 Terra 的历史调用仍按原型号计价。
+
+定价目录也支持 GPT‑6.2 Astra、GPT‑6.2 Sol、Claude Fable 5.2 和“其他”组的 Gemini 4 Carbon、Neon、Argon、Hydrogen。两款 GPT‑6.2 按订阅、credits 与 API Key 分别计算速度和长上下文倍率，Ultra Fast 的优惠与后续费率按调用时间选用。Claude 按版本号降序，同版本按标准输出单价降序排列。Carbon 与 Argon 的优惠在 2026-11-30 后结束，历史调用按发生时的价格统计。具体费率和日期边界见 [计价规则](docs/codex-pricing.md)。
 
 ## 数据与隐私
 

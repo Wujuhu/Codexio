@@ -169,9 +169,11 @@ func knownCount(v any) (int64, bool) {
 }
 func codexPolicy(model string) (int64, float64) {
 	model = datedModel.ReplaceAllString(strings.TrimPrefix(model, "openai/"), "")
+	if subscription := ValueRow(ValueRow(modelBillingPolicies[model])["subscription"]); len(subscription) > 0 {
+		fast, _ := ValueFloat(ValueRow(subscription["speeds"])["priority"])
+		return ValueInt(subscription["long_context_threshold"]), fast
+	}
 	switch model {
-	case "gpt-6.1-sol", "gpt-6.1-terra":
-		return 0, 2.5
 	case "gpt-6-sol", "gpt-6-luna", "gpt-5.6", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna", "gpt-5.5":
 		return 272000, 2.5
 	case "gpt-6-astra":

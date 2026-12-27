@@ -129,6 +129,11 @@ func (s *Store) observeRequestModelNames(root, client string) error {
 	return nil
 }
 func (s *Store) captureRequestModelName(row Row, root, client string, at any) {
+	// A later turn_context may correct the provisional model from task_started.
+	if client == "codex" && dataString(row, "model_display_source") == "codex_catalog" &&
+		requestModelID(dataString(row, "model_display_id")) != requestModelID(dataString(row, "model")) {
+		row["model_display_name"], row["model_display_id"], row["model_display_source"] = nil, nil, nil
+	}
 	cache := s.modelNames[client]
 	if cache == nil || dataString(row, "model_display_name") != "" {
 		return

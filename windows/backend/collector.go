@@ -849,12 +849,20 @@ func inheritedEntry(entry, state Row) bool {
 // Settings notifications describe the next request. Keep them separate from
 // the active turn, including when a stopped request remains the current ID.
 func applyRequestSettings(state, settings Row) {
-	for _, key := range []string{"model", "reasoning_effort", "service_tier", "model_context_window", "auth_mode", "billing_source", "usage_source", "cwd", "provider"} {
+	collaboration := ValueRow(ValueRow(settings["collaboration_mode"])["settings"])
+	info := ValueRow(settings["info"])
+	if model := firstString(settings["model"], info["model"], collaboration["model"]); model != "" {
+		state["model"] = model
+	}
+	if context, ok := info["model_context_window"]; ok {
+		state["model_context_window"] = context
+	}
+	for _, key := range []string{"reasoning_effort", "service_tier", "model_context_window", "auth_mode", "billing_source", "usage_source", "cwd", "provider"} {
 		if value, exists := settings[key]; exists {
 			state[key] = value
 		}
 	}
-	if effort := firstString(settings["effort"], settings["reasoning_effort"]); effort != "" {
+	if effort := firstString(settings["effort"], settings["reasoning_effort"], collaboration["reasoning_effort"]); effort != "" {
 		state["reasoning_effort"] = effort
 	}
 	if provider := firstString(settings["model_provider_id"], settings["model_provider"]); provider != "" {
@@ -876,6 +884,7 @@ func beginRequestSettings(state Row) {
 	delete(state, "pricing_recent")
 	delete(state, "pricing_recent_order")
 	delete(state, "last_record")
+	delete(state, "model_context_window")
 	activateRequestSettings(state)
 }
 

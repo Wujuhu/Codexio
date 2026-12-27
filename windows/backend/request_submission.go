@@ -147,12 +147,18 @@ func parseRequestSubmission(body, turn string) (Row, []any) {
 	} else if model, ok := submissionString(collaboration["model"]); ok && model != "" {
 		snapshot["model"] = model
 	}
-	for _, raw := range []string{settings["effort"], collaboration["reasoning_effort"]} {
-		effort := strings.ToLower(submissionOption(raw))
-		if strings.Contains("|none|minimal|low|medium|high|xhigh|max|ultra|", "|"+effort+"|") && raw != "None" {
-			snapshot["reasoning_effort"] = effort
-			break
+	for _, raw := range []string{settings["effort"], settings["reasoning_effort"], collaboration["reasoning_effort"]} {
+		if raw == "None" {
+			continue
 		}
+		effort := strings.ToLower(submissionOption(raw))
+		switch effort {
+		case "none", "minimal", "instant", "light", "low", "medium", "high", "xhigh", "max", "ultra", "pro", "persistent":
+			snapshot["reasoning_effort"] = effort
+		default:
+			continue
+		}
+		break
 	}
 	if tier, ok := submissionString(settings["service_tier"]); ok && requestSpeed(tier) != "unknown" {
 		snapshot["service_tier"] = requestSpeed(tier)

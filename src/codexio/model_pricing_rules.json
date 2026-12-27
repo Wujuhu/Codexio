@@ -1,8 +1,23 @@
 {
   "schema": 1,
-  "rule_version": "unified-official-2026-11-19-v10-gemini-neon",
-  "verified_at": "2026-11-19T00:00:00+00:00",
+  "rule_version": "unified-official-2026-12-27-v11-gpt-6.3-astra",
+  "verified_at": "2026-12-27T00:00:00+00:00",
   "models": [
+    {
+      "model": "gpt-6.3-astra",
+      "group": "gpt",
+      "display_name": "GPT-6.3 Astra",
+      "aliases": [
+        "GPT-6.3 Astra",
+        "6.3 Astra",
+        "GPT-6.3 Astra Light",
+        "GPT-6.3 Astra Extra High",
+        "GPT-6.3 Astra Ultra",
+        "GPT-6.3 Astra Persistent"
+      ],
+      "tooltip": "Fast ×2\n仅 API Key 输入 >272K：输入及缓存 ×2，输出 ×1.5",
+      "tooltip_en": "Fast ×2\nAPI key only, input >272K: input and cache ×2, output ×1.5"
+    },
     {
       "model": "gpt-6.2-astra",
       "group": "gpt",
@@ -18,7 +33,9 @@
       "group": "gpt",
       "display_name": "GPT-6.2 Sol",
       "aliases": [
-        "GPT-6.2 Sol"
+        "GPT-6.2 Sol",
+        "GPT-6.2 Sol Work",
+        "6.2 Sol Work"
       ],
       "tooltip": "订阅：Fast ×2，Ultra Fast ×6\nCredits／API Key：Fast ×2，Ultra Fast ×3，太平洋时间 2027.3.1 起 ×6\n仅 API Key 输入 >272K：输入及缓存 ×2，输出 ×1.5",
       "tooltip_en": "Included usage: Fast ×2, Ultra Fast ×6\nCredits / API key: Fast ×2, Ultra Fast ×3, then ×6 from Mar 1, 2027 (Pacific time)\nAPI key only, input >272K: input and cache ×2, output ×1.5"
@@ -761,6 +778,7 @@
   },
   "client_models": {
     "gpt": [
+      "gpt-6.3-astra",
       "gpt-6.2-astra",
       "gpt-6.2-sol",
       "gpt-6.1-sol",
@@ -768,8 +786,6 @@
       "gpt-6-astra",
       "gpt-6-sol",
       "gpt-6-luna",
-      "gpt-5.6-sol",
-      "gpt-5.6-terra",
       "gpt-5.6-luna"
     ],
     "claude": [

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "verified_at": "2026-10-13",
+  "verified_at": "2026-12-27",
   "unit": "USD per million tokens",
   "notes": "API Standard rates are the base. GPT-6.1 Sol subscription allowance has no long-context surcharge; API keys and purchased credits use separate speed/context rules. Per user policy, unidentified OpenAI records use subscription pricing without an identity-estimate label; raw historical identity stays missing. Rules and actual rates determine the price version.",
   "rows": [
@@ -279,6 +279,18 @@
       "source": "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
       "updated_at": "2026-11-18T00:00:00+00:00",
       "locked": false
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "input": 8,
+      "cache_read": 0.4,
+      "cache_write": 10,
+      "output": 40,
+      "service_tier": "default",
+      "threshold": 0,
+      "source": "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
+      "updated_at": "2026-12-27T00:00:00+00:00",
+      "locked": false
     }
   ],
   "billing_policies": {
@@ -480,6 +492,41 @@
         "https://developers.openai.com/api/docs/pricing",
         "https://learn.chatgpt.com/docs/pricing#speed-multipliers",
         "https://help.openai.com/en/articles/20001415-chatgpt-rate-card-enterprise-token-based-pricing"
+      ],
+      "unknown_official_estimated": false
+    },
+    "gpt-6.3-astra": {
+      "rule_version": "codex-api-base-2026-12-27-gpt-6.3-astra",
+      "unknown_official_mode": "subscription",
+      "subscription": {
+        "long_context_threshold": 0,
+        "speeds": {
+          "default": 1,
+          "priority": 2
+        },
+        "cache_write_basis": "input"
+      },
+      "api_key": {
+        "long_context_threshold": 272000,
+        "speeds": {
+          "default": 1,
+          "priority": 2
+        },
+        "cache_write_basis": "api"
+      },
+      "credits": {
+        "long_context_threshold": 0,
+        "speeds": {
+          "default": 1,
+          "priority": 2
+        },
+        "cache_write_basis": "input"
+      },
+      "sources": [
+        "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
+        "https://developers.openai.com/api/docs/pricing",
+        "https://learn.chatgpt.com/docs/pricing#speed-multipliers",
+        "https://help.openai.com/en/articles/20001415-chatgpt-rate-card-for-enterprise-usd-pricing#long-context-pricing-in-codex"
       ],
       "unknown_official_estimated": false
     }

@@ -20,7 +20,7 @@ from codexio.versions import AppVersion
 BUILD = ROOT / "build"
 STAGING = BUILD / "staging/macos"
 DESTINATION = BUILD / "dev/macos"
-WIDGET_VERSION = 38  # v0.3.19 host/version registration.
+WIDGET_VERSION = 39  # v0.3.21 request effort labels and host registration.
 
 
 def run(*args, **kwargs):

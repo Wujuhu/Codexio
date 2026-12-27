@@ -56,6 +56,12 @@ final class RequestModelNames {
         stamps[key] = stamp;confirmed[key] = now
     }
     func capture(_ row: inout Object,root: URL,client: String,at: Any? = nil) {
+        // task_started may precede the current model in turn_context.
+        if client == "codex", row.string("model_display_source") == "codex_catalog",
+           Self.modelID(row.string("model_display_id")) != Self.modelID(row.string("model")) {
+            // Explicit nulls also clear the provisional label in the saved turn.
+            for key in ["model_display_name","model_display_id","model_display_source"] { row[key] = NSNull() }
+        }
         guard row.string("model_display_name").isEmpty,
               let time = parsedDate(at ?? row["started_at"] ?? row["timestamp"])?.timeIntervalSince1970 else {return}
         let key = identity(root.standardizedFileURL.path), id = Self.modelID(row.string("model"))

@@ -13,10 +13,19 @@ export function modelName(value: unknown): string {
   return raw.replace(/gpt-/gi, 'GPT-').replace(/-(astra|sol|luna|terra)\b/gi, (_, name: string) => ` ${name[0].toUpperCase()}${name.slice(1).toLowerCase()}`);
 }
 
+const effortNames: Record<string, string> = {
+  none: 'None', minimal: 'Minimal', instant: 'Instant', light: 'Light', low: 'Low',
+  medium: 'Medium', high: 'High', xhigh: 'Extra High', 'extra high': 'Extra High',
+  extra_high: 'Extra High', 'extra-high': 'Extra High', max: 'Max', ultra: 'Ultra',
+  pro: 'Pro', persistent: 'Persistent', mixed: 'Mixed', unknown: '—', auto: '—',
+  无: 'None', 最轻: 'Minimal', 轻度: 'Low', 中等: 'Medium', 高度: 'High',
+  极高: 'Extra High', 最高: 'Max', 超高: 'Ultra', 持久: 'Persistent', 持久模式: 'Persistent',
+  持续: 'Persistent', 持续模式: 'Persistent', 混合: 'Mixed', 未知: '—'
+};
+
 export function effort(value: unknown): string {
-  const names: Record<string,string> = {none:'None',minimal:'Minimal',low:'Low',medium:'Medium',high:'High',xhigh:'Extra High','extra high':'Extra High',extra_high:'Extra High','extra-high':'Extra High',max:'Max',ultra:'Ultra',mixed:'Mixed',混合:'Mixed',unknown:'—',auto:'—',无:'None',最轻:'Minimal',轻度:'Low',中等:'Medium',高度:'High',极高:'Extra High',最高:'Max',超高:'Ultra',未知:'—'};
   const raw = text(value, '').trim();
-  return names[raw.toLowerCase()] ?? raw;
+  return effortNames[raw.toLowerCase()] ?? raw;
 }
 
 export function speed(value: unknown): string {

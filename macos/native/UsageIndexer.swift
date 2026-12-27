@@ -498,6 +498,25 @@ final class UsageIndexer {
         state["preview_recent"] = recent
         if let value = patched(state.object("last_record")), !written.contains(value.string("id")) { try database.writeRecord(value); state["last_record"] = value }
     }
+    private func applyRequestSettings(_ settings: Object, to state: inout Object) {
+        let collaboration = settings.object("collaboration_mode").object("settings")
+        let info = settings.object("info")
+        let model = settings.string("model", info.string("model", collaboration.string("model")))
+        let effort = settings.string("effort", settings.string("reasoning_effort", collaboration.string("reasoning_effort")))
+        if !model.isEmpty { state["model"] = model }
+        if !effort.isEmpty { state["reasoning_effort"] = effort }
+        if let tier = settings["service_tier"] { state["service_tier"] = tier }
+        if let context = settings["model_context_window"] ?? info["model_context_window"] {
+            state["model_context_window"] = context
+        }
+    }
+    private func beginRequestSettings(_ state: inout Object, promoting: Bool = false) {
+        if !promoting { state["model_context_window"] = nil }
+        if let pending = state.removeValue(forKey: "pending_request_settings") as? Object {
+            applyRequestSettings(pending, to: &state)
+        }
+        state["request_model"] = state["model"]
+    }
     private func activateTurn(_ id: String,state: inout Object,owned: Bool) throws {
         guard !id.isEmpty, id != state.string("turn_id") else { return }
         let previous = state.string("turn_id")
@@ -519,7 +538,7 @@ final class UsageIndexer {
         }
         if !promoting { resetBillingIdentity(&state,turn:id,owned:owned) }
         state["previous_turn_id"] = previous; state["turn_id"] = id
-        state["request_model"] = state["model"]
+        if owned { beginRequestSettings(&state, promoting: promoting) }
         if state.flag("is_subagent"), !state.flag("is_approval_review"), state["session_parent_session_id"] == nil {
             state["session_parent_session_id"] = state["parent_session_id"]
             state["session_parent_turn_id"] = state["parent_turn_id"]
@@ -595,9 +614,13 @@ final class UsageIndexer {
         }
         if kind == "event_msg" && subtype == "thread_settings_applied" {
             let settings = payload.object("thread_settings").isEmpty ? payload.object("settings") : payload.object("thread_settings")
-            for key in ["model","reasoning_effort","service_tier","cwd"] { if let value = settings[key] { state[key] = value } }
+            if let cwd = settings["cwd"] { state["cwd"] = cwd }
             if let provider = settings["model_provider_id"] ?? settings["model_provider"] { state["provider"] = provider }
             if !inherited {
+                // A picker change is for the next request, even while the current one is running.
+                var next = state.object("pending_request_settings")
+                applyRequestSettings(settings, to: &next)
+                state["pending_request_settings"] = next
                 var pending = state.object("pending_billing_identity")
                 for raw in [payload,settings] { for (key,value) in BillingIdentity.explicitFields(raw) { pending[key] = value } }
                 if !pending.isEmpty { state["pending_billing_identity"] = pending }
@@ -605,15 +628,12 @@ final class UsageIndexer {
         }
         if kind == "turn_context" {
             if let cwd = payload["cwd"] { state["cwd"] = cwd }
-            if let model = payload["model"] ?? payload.object("info")["model"] { state["model"] = model }
-            state["reasoning_effort"] = payload["effort"] ?? payload["reasoning_effort"]
-            if let tier = payload["service_tier"] { state["service_tier"] = tier }
-            state["model_context_window"] = payload["model_context_window"] ?? payload.object("info")["model_context_window"]
             let id = payload.string("turn_id",payload.string("id"))
             try activateTurn(id,state:&state,owned:!inherited)
+            applyRequestSettings(payload, to: &state)
+            state["request_model"] = state["model"]
             let ownsBilling = !inherited && (payload.string("thread_id").isEmpty || payload.string("thread_id") == state.string("session_id"))
             try captureBillingIdentity([payload.object("info"),payload],state:&state,owned:ownsBilling)
-            if let model = payload["model"] ?? payload.object("info")["model"] { state["request_model"] = model }
             if let root = payload["root_turn_id"] { state["root_turn_id"] = root }
             if RequestClassification.isApproval(state) {
                 if let parent = payload["parent_thread_id"] ?? payload["parent_session_id"] { state["parent_session_id"] = parent }
@@ -623,12 +643,14 @@ final class UsageIndexer {
         }
         if kind == "event_msg" && ["task_started","turn_started"].contains(subtype) {
             let settings = payload.object("thread_settings").isEmpty ? payload.object("settings") : payload.object("thread_settings")
-            for key in ["model","reasoning_effort","service_tier","model_context_window","cwd"] { if let value = settings[key] ?? payload[key] { state[key] = value } }
             let id = payload.string("turn_id",payload.string("id"))
             try activateTurn(id,state:&state,owned:!inherited)
+            applyRequestSettings(payload, to: &state)
+            applyRequestSettings(settings, to: &state)
+            state["request_model"] = state["model"]
+            if let cwd = settings["cwd"] ?? payload["cwd"] { state["cwd"] = cwd }
             let ownsBilling = !inherited && (payload.string("thread_id").isEmpty || payload.string("thread_id") == state.string("session_id"))
             try captureBillingIdentity([payload,settings],state:&state,owned:ownsBilling)
-            if let model = settings["model"] ?? payload["model"] { state["request_model"] = model }
             if let root = payload["root_turn_id"] { state["root_turn_id"] = root }
             if RequestClassification.isApproval(state) {
                 if let parent = payload["parent_thread_id"] ?? payload["parent_session_id"] { state["parent_session_id"] = parent }
@@ -665,6 +687,7 @@ final class UsageIndexer {
             let paired = sameIdentity || (!conflictingIDs && (previousInput.string("fingerprint") == fingerprint || legacyFingerprint) && previousInput.string("representation") != representation && previousInput.string("turn_id") == state.string("turn_id") && !current.flag("has_usage") && current.string("ended_at").isEmpty)
             if state.string("turn_id").isEmpty || (!paired && (["completed","aborted"].contains(current.string("status")) || state.string("turn_id").hasPrefix("legacy-user:"))) {
                 let next = "legacy-user:"+identity([stamp,content]); resetBillingIdentity(&state,turn:next)
+                beginRequestSettings(&state)
                 state["previous_turn_id"] = state["turn_id"]; state["turn_id"] = next; state["root_turn_id"] = nil
             }
             if !metadataOnly, detail.integer("media_schema") != RequestMedia.schema { detail = messageDetail(content,user:true,state:state,stamp:stamp) }
@@ -797,7 +820,11 @@ final class UsageIndexer {
             guard !inherited else { return }
             let id = response.isEmpty ? "modern:"+identity([state.string("rollout_id"),stamp,usage,turn]) : "response:"+owner+":"+response
             var record = makeRecord(state,usage:usage,id:id,stamp:stamp,quality:"response",owner:owner,turn:turn)
-            if record.flag("context_owner_verified") { for (key,value) in BillingIdentity.explicitFields(payload) { record[key] = value } }
+            if record.flag("context_owner_verified") {
+                let model = payload.string("model").trimmingCharacters(in: .whitespacesAndNewlines)
+                if !model.isEmpty { record["model"] = model }
+                for (key,value) in BillingIdentity.explicitFields(payload) { record[key] = value }
+            }
             record["response_id"] = response.isEmpty ? NSNull() : response as Any
             let preview = takeOutput(&state,response:response,turn:turn)
             if record.flag("context_owner_verified") { record["output_preview"] = preview }

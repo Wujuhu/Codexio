@@ -28,7 +28,7 @@ _SESSION_CACHE = {}
 
 def _reasoning_effort(value):
     effort = str(value or "").strip().lower()
-    return effort if effort in ("none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra") else None
+    return effort if effort in ("none", "minimal", "instant", "light", "low", "medium", "high", "xhigh", "max", "ultra", "pro", "persistent") else None
 
 
 def _context_window(value):
@@ -1195,6 +1195,9 @@ def _process_accounting_entry(entry: dict, state: dict, context: _Context,
         ident = "response:{}:{}".format(owner, response) if response else "modern:" + _hash([state["rollout_id"], timestamp, usage, turn])
         record = _record(state, usage, timestamp, source_id, source_name, context, "response", ident,
                          response or None, owner, turn)
+        model = payload.get("model")
+        if record["context_owner_verified"] and isinstance(model, str) and model.strip():
+            record["model"] = model.strip()
         # A preceding quota refresh can refer to another model's bucket. Only
         # the paired legacy snapshot may attach a bucket to this response.
         record["limit_id"] = None

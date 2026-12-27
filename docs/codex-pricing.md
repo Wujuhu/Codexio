@@ -1,8 +1,24 @@
 # Codexio 计价规则
 
-最近核对日期为 2026-11-18，涵盖 GPT‑6.2 Astra、GPT‑6.2 Sol 和 Claude Fable 5.2。正式安装包以对应 Release 说明为准。
+2026-12-27 核对 GPT‑6.3 Astra 的 API 和 Codex 费率、ChatGPT 选项及 Codex 在用型号。正式安装包以对应 Release 说明为准。
 
 费用是本地 Token 账本的美元参考估值，不是 ChatGPT 订阅实际扣款或官方额度百分比。普通输入、缓存读取、缓存写入、输出使用已核对的 API Standard 基础价，再按请求的认证与消费来源应用规则。上游额度百分比、重置时间仍直接读取，不由费用推算替代。
+
+## GPT-6.3 Astra
+
+每百万 Token 的美元参考价如下。表内为 Standard，Fast 在对应一行的基础上乘 2。
+
+| 消费来源 | 输入 | 缓存读取 | 缓存写入 | 输出 |
+| --- | ---: | ---: | ---: | ---: |
+| ChatGPT 登录 Codex，订阅或 credits | $8 | $0.40 | $8 | $40 |
+| API Key，输入 ≤272,000 | $8 | $0.40 | $10 | $40 |
+| API Key，输入 >272,000 | $16 | $0.80 | $20 | $60 |
+
+定价页列出 API Standard 基础价，缓存写入取 30 分钟档。API Key 长上下文按该次调用全部输入判断，跨过阈值后整次调用适用长上下文价。ChatGPT 登录 Codex 时，缓存写入按普通输入计入，长上下文沿用基础价。GPT‑6.3 Astra 支持 Standard 和 Fast，记录明确为 Ultra Fast 时费用显示 `—`。[模型定价](https://developers.openai.com/api/docs/models/gpt-6.3-astra) · [API 速度和长上下文](https://developers.openai.com/api/docs/pricing) · [Codex 速度倍率](https://learn.chatgpt.com/docs/pricing#speed-multipliers) · [ChatGPT 登录计价](https://help.openai.com/en/articles/20001415-chatgpt-rate-card-for-enterprise-usd-pricing#long-context-pricing-in-codex)
+
+本地估价采用通用费率。ChatGPT Business 的 Fast 优惠截至 2026-12-31，历史记录缺少逐调用优惠资格，Codexio 按通用 Fast 倍率估价。GPT‑6.2 Sol Work 共用 GPT‑6.2 Sol 的价格条目。[Codex 计价说明](https://learn.chatgpt.com/docs/pricing)
+
+Codex 将 Persistent 写入请求的思考强度字段。Ultra 和 Persistent 由请求记录决定，Fast 和 Ultra Fast 由速度字段决定。思考强度本身没有额外费率，产生的 Token 按归属调用计入。Light、Pro、Instant 等显示名称按来源保留。[模型与思考强度](https://help.openai.com/en/articles/20001354-choosing-a-model-in-chatgpt) · [Persistent 模式](https://learn.chatgpt.com/docs/long-running-work)
 
 ## GPT-6.2 Astra 和 Sol
 
@@ -58,7 +74,7 @@ API Standard 基础价（美元／百万 Token）为输入 1.00、缓存读取 0
 
 推理 Token 已包含在输出 O 中，不重复计价。价格页每个型号只展示一行官方 Standard 基础价，Codex 速度和适用长上下文倍率通过感叹号浮窗展示；逐调用 API／credits 计算从原始 Standard 基础价派生，不再从已经乘过倍率的目录行再次相乘。
 
-共同种子中的 `billing_policies.gpt-6.1-sol` 和 `billing_policies.gpt-6.1-terra` 保存各消费来源阈值、速度、缓存写入口径与未知来源默认值；Mac、Windows 和 Python 参考实现使用相同数值。实际基础价与规则进入价格版本，抓取时间、核验日期与来源链接不进入版本。相同单价同步不会重复计价或覆盖版本归档。
+共同种子中的 `billing_policies` 按型号保存各消费来源阈值、速度、缓存写入口径与未知来源默认值；Mac、Windows 和 Python 参考实现使用相同数值。实际基础价与规则进入价格版本，抓取时间、核验日期与来源链接不进入版本。相同单价同步不会重复计价或覆盖版本归档。
 
 价格版本变更复用现有已索引账本的派生统计失效与重新计价，原始 Token、请求归属和日志游标不变，不重新采集整个历史。金额、请求、模型汇总、趋势与桌面同步继续共用已有本地计价结果。
 
@@ -73,7 +89,9 @@ API Standard 基础价（美元／百万 Token）为输入 1.00、缓存读取 0
 
 ## v0.3.11 统一目录与模型识别
 
-`pricing_seed.json`、`claude_pricing_seed.json` 保存官方基础价。`model_pricing_rules.json` 保存经确认的型号范围、别名、倍率文案和实际计价条件。三个文件在 Windows assets 中保存字节相同的副本，Mac 打包时复制为 Bundle 资源。GPT／Claude／其他三组默认展开，切换 Agent 不切换目录、搜索或展开状态。GPT 目录包含 6.2 Astra／Sol、6.1 Sol／Terra、6 Astra／Sol／Luna、5.6 Sol／Terra／Luna。Claude 目录包含 Fable 5.2／5.1／5、Opus 5.5／5／4.8／4.7／4.6／4.5、Sonnet 5.5／5／4.6／4.5、Haiku 5.5／4.5。历史计价目录完整保留。显示清单与来源链接不参与价格版本。GPT／Claude 目录只读。
+`pricing_seed.json`、`claude_pricing_seed.json` 保存官方基础价。`model_pricing_rules.json` 保存经确认的型号范围、别名、倍率文案和实际计价条件。三个文件在 Windows assets 中保存字节相同的副本，Mac 打包时复制为 Bundle 资源。GPT／Claude／其他三组默认展开，切换 Agent 不切换目录、搜索或展开状态。GPT 目录包含 6.3 Astra、6.2 Astra／Sol、6.1 Sol／Terra、6 Astra／Sol／Luna、5.6 Luna。GPT‑5.6 Sol 和 Terra 已从常规定价列表移出，历史调用保留原型号和费率。[Codex 模型目录与退役安排](https://learn.chatgpt.com/docs/models#gpt-56-sol-and-terra-retirement)
+
+Claude 目录包含 Fable 5.2／5.1／5、Opus 5.5／5／4.8／4.7／4.6／4.5、Sonnet 5.5／5／4.6／4.5、Haiku 5.5／4.5。历史计价目录完整保留。显示清单与来源链接不参与价格版本。GPT／Claude 目录只读。
 
 Claude Fable 5.2（`claude-fable-5-2`）按每百万 Token 计价。标准价为输入 $8、缓存读取 $0.20、5 分钟缓存写入 $10、1 小时缓存写入 $16、输出 $40。记录明确为 Fast 时，这五项均按标准价的 2 倍计算。沿用现有的分档缓存计价与型号匹配机制，原始模型 ID 保留在账本中。[Anthropic 模型规格](https://platform.claude.com/docs/en/models/fable-5-2/overview) · [Claude Code Fast 费率](https://code.claude.com/docs/en/fast-mode#understand-the-cost-tradeoff) · [Fast 缓存计价](https://platform.claude.com/docs/en/about-claude/pricing#fast-mode-pricing)
 

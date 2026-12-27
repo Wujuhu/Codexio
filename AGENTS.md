@@ -45,7 +45,7 @@
 
 # 当前开发流程
 
-- 当前 Mac 源码版本为 `0.3.19`，使用 Swift／SwiftUI／AppKit。Windows 已按用户明确授权迁移为 Wails + Go，版本由 `windows/VERSION` 独立管理，当前源码版本为 `0.3.19`，已发布版本以 GitHub 最新正式 Release 及其共享清单为准；旧 Python 版本号继续保留，Mac 与 Windows 的日常需求默认同步开发。此前 v0.3.10 的发布授权仅限该版本；用户于 2026-10-23 明确授权推送并发布 v0.3.11，2026-10-31 明确授权推送并发布 v0.3.12，两次均默认覆盖 Mac、Windows 与 iOS。此前 beta 只作本地测试、不上传。后续 Release 仅核验和发布 Mac／Windows。
+- 当前 Mac 源码版本为 `0.3.21`，使用 Swift／SwiftUI／AppKit。Windows 已按用户明确授权迁移为 Wails + Go，版本由 `windows/VERSION` 独立管理，当前源码版本为 `0.3.21`，已发布版本以 GitHub 最新正式 Release 及其共享清单为准；旧 Python 版本号继续保留，Mac 与 Windows 的日常需求默认同步开发。此前 v0.3.10 的发布授权仅限该版本；用户于 2026-10-23 明确授权推送并发布 v0.3.11，2026-10-31 明确授权推送并发布 v0.3.12，两次均默认覆盖 Mac、Windows 与 iOS。此前 beta 只作本地测试、不上传。后续 Release 仅核验和发布 Mac／Windows。
 - v0.3.2 已按当时授权完成 Mac ZIP 与清单双附件发布，保持原样。后续每次发布仍须用户新的明确发布指令；“推送并且发布”按上述规则直接授权，无需再次确认版本，默认必须包含 Mac ZIP、Windows EXE 与清单；任何校验失败都保持草稿。
 - 每次修改完成并通过验证、开发打包后，提交到本地 Git；开发打包不等于确认正式发布。
 - 每次准备推送或发布时，默认检查仓库 `README.md` 是否需要同步更新，核对版本状态、各平台下载链接与系统要求、功能介绍、安装／更新说明、数据口径及开发流程。需要更新时在推送前完成并提交；无需更新时保持原文。明确区分已发布版本和开发版本，不把未发布的开发包写成已发布。
@@ -165,7 +165,7 @@
 - 其他首批为 Gemini 3.8 Flash、DeepSeek Flash／Pro、GLM 5.3／Flash／FlashX、Kimi K3，GLM 从 5.3 起，Kimi 从 K3 起。DeepSeek 以峰值价为基准，浮窗用北京时间列峰值时段，其他时间直接写 ×0.5。其他组按用户最新确认口径统一使用 5 分钟缓存写入价，Kimi 不再展示 1 小时价格或倍率；Claude 官方模型继续按日志的 5 分钟／1 小时字段分档计算。该口径按模型分组判断，不按接入客户端判断，保留原始分项记录。
 - 共享 model_pricing_rules.json 的 model_matching 维护四类其他模型的结构化匹配：支持供应商前后缀、日期／版本标签、驼峰和思考强度组合，保留核心代际及 Flash／FlashX／Pro 等型号边界，冲突或未知基础型号不套用旧价；按逐次调用关联的返回模型优先识别，原始请求／返回 ID 不改写，不因一次路由观测建立全局 magpie 映射。high 只视为强度，缺少基础型号证据时不认成 Flash。历史修复只重算已索引记录，不全量重扫日志，不扩大现有三项隔离冒烟。
 
-- 前两张定价表仅列当前 Codex／Claude Code 官方支持的型号，排除已退役及仅 API 可用的旧型号。GPT 8 款，Claude 加入 Fable 5.2 后为 15 款（包括仍获官方支持的 4.x）。两端按共享清单展示，Claude 先按版本号降序，同版本按标准输出单价降序。隐藏型号保留历史计价及原 ID，显示清单与排序变化不触发历史重新计价。Fable 5.2 的费率及来源见 `docs/codex-pricing.md`。
+- 前两张定价表仅列当前 Codex／Claude Code 官方支持的型号，排除已退役及仅 API 可用的旧型号。GPT 在用型号按下方 v0.3.21 说明展示，Claude 加入 Fable 5.2 后为 15 款（包括仍获官方支持的 4.x）。两端按共享清单展示，Claude 先按版本号降序，同版本按标准输出单价降序。隐藏型号保留历史计价及原 ID，显示清单与排序变化不触发历史重新计价。Fable 5.2 的费率及来源见 `docs/codex-pricing.md`。
 
 - 2026-10-29 用户授权新增 GPT‑6.1 Terra，API Standard 基础价（每百万 Token）：输入 1、缓存读取 0.05、缓存写入 1.25、输出 5 美元。用户明确确认沿用 GPT‑6.1 Sol 的分模式口径：订阅无长上下文加价、Fast ×2.5、缓存写入按普通输入；credits 的 Fast ×2、缓存写入按普通输入；API Key 的 Fast ×2、缓存写入保留 API 单列基础价。credits／API Key 超过 272K 输入时，输入及缓存 ×2、输出 ×1.5，作用于整次请求。用户随后明确要求在 v0.3.12 增加 Terra Ultra Fast，沿用此前 Sol 分模式计价：订阅 ×8，credits／API Key ×6；属于用户指定的参考口径，不声称官方已确认 Terra Ultra Fast 开放范围。身份缺失继续按订阅计价且不因缺失标记估算；原始身份依据优先。仅新增 Terra，不调整其他已确认型号基础价。
 
@@ -227,3 +227,8 @@
 - 模型调用的计时只读 App 原生会话数据库 `conversations/<UUID>.db` 和 WAL。按同一会话的生成记录所引用步骤、转录时间精度及原始输入／缓存读取／输出计数唯一匹配。明确首 Token 耗时与流式输出耗时相加得到调用耗时，再用同次调用的输出 Token 计算端到端平均 TPS。来源字段缺失或匹配冲突时保持缺失。参考 agy-statusline-rs 对 `gen_metadata` 的字段解码及 agy-pulse 的原生计时口径，Windows App 实机核对在 `build/checks/antigravity-timing-20261121/native-timing-evidence.json`。
 - Antigravity 日志和概览的耗时副行显示生成 TPS。已完成的模型调用用同次输出 Token 除以原生流式秒数。请求汇总用同组输出 Token 总数除以所有成员的累计流式秒数，每个成员都须已完成且有有效输出和流式耗时。缺失显示 `—`。详情同时显示生成 TPS、既有平均 TPS 和 TTFT。参考 [antigravity-codex-theme 的流式 TPS](https://github.com/nkjDSLcvanv/antigravity-codex-theme/blob/fb9ce6ba89a332c6a65e9772d78d5e0f4dbb4574/core/daemon/telemetry-renderer.mjs#L430-L452)。
 - Antigravity 用户请求确认运行时从提交时间显示实时经过时间，TPS 等待完成。完成后按同组所有已完成模型调用累加实际调用耗时，用同组输出 Token 总数除以累计调用秒数得到平均 TPS。成员缺少有效计时或输出时显示缺失。Mac 请求小组件的耗时使用主程序发布的同一开始时间、有效期及完结值，交给 WidgetKit 显示计时。
+
+## v0.3.21 ChatGPT 模型和思考强度（2026-12-27）
+
+- Mac 和 Windows 支持 GPT-6.3 Astra，沿用 `c489840` 的共享价格种子、按消费来源选档和计价版本失效逻辑。Fast 通用参考倍率为 2，仅 API Key 单次输入超过 272K 时再加长上下文倍率。GPT-6.2 Sol Work 共用 Sol 费率。常规定价页列 9 款 GPT，5.6 Sol 和 Terra 保留历史计价。费率来源见 `docs/codex-pricing.md`。
+- 请求设置和 `turn_context` 优先读取当轮明确的模型与思考强度，兼容 `collaboration_mode.settings`。Codex 的 Persistent、Ultra 与速度字段独立。Mac 请求小组件和主程序共用英文强度显示规则，Widget 构建号为 39。
